@@ -1,10 +1,30 @@
 from django.contrib import admin
 from django.db import models
+from django import forms
+from django.forms import BaseInlineFormSet
 from questions.models import Question, Tag, Answer, AnswerLike, QuestionLike
 
 # Register your models here.
+
+class AnswerInlineFormSet(BaseInlineFormSet):
+    def clean(self):
+        super().clean()
+
+        correct_count = 0
+
+        for form in self.forms:
+            data = form.cleaned_data
+            if data.get("is_correct") and not data.get("DELETE"):
+                correct_count += 1
+
+        if correct_count > 1:
+            raise forms.ValidationError(
+                "У вопроса не может быть больше одного правильного ответа"
+            )
+        
 class AnswerInline(admin.TabularInline):
     model = Answer
+    formset = AnswerInlineFormSet
     extra = 0
     fields = ["author", "text", "is_correct"]
     readonly_fields = ["author"]
@@ -53,6 +73,20 @@ class QuestionAdmin(admin.ModelAdmin):
     autocomplete_fields = ["tags"]   
 
     inlines = [AnswerInline]   
+
+    def save_formset(self, request, form, formset, change):
+        if isinstance(formset, AnswerInlineFormSet):
+            for answer_form in formset.forms:
+                data = answer_form.cleaned_data
+
+                if data.get("is_correct") and not data.get("DELETE"):
+                    Answer.objects.filter(
+                        question=form.instance,
+                        is_correct=True,
+                    ).exclude(pk=answer_form.instance.pk).update(is_correct=False)
+                    break
+
+        super().save_formset(request, form, formset, change)
 
 class TagAdmin(admin.ModelAdmin):
     list_display = ["id", "name", "slug"]

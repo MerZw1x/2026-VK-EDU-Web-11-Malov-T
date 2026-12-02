@@ -3,11 +3,12 @@ from django.contrib.auth.decorators import login_required
 from django.contrib.auth.views import redirect_to_login
 from django.core.exceptions import ValidationError
 from django.http import JsonResponse
+from django.db.models import Count
 
 from .models import Answer, Question, Tag
 from .forms import AnswerForm, AnswerVoteForm, CorrectAnswerForm, QuestionForm, QuestionVoteForm
 
-from .pagination import paginate
+from .pagination import paginate, QUESTIONS_PER_PAGE, ANSWERS_PER_PAGE
 
 
 def correct_answer(request, question_id):
@@ -25,9 +26,6 @@ def correct_answer(request, question_id):
         return JsonResponse({"errors": form.errors.get_json_data()}, status=400)
     try:
         answer = form.save()
-    except ValidationError as error:
-        form.add_error(None, error)
-        return JsonResponse({"errors": form.errors.get_json_data()}, status=400)
     except Question.DoesNotExist:
         return JsonResponse({"error": "Вопрос не найден."}, status=404)
     return JsonResponse({"answer_id": answer.pk, "is_correct": answer.is_correct})
@@ -48,14 +46,11 @@ def question_vote(request, question_id):
         return JsonResponse({"errors": form.errors.get_json_data()}, status=400)
     try:
         question = form.save()
-    except ValidationError as error:
-        form.add_error(None, error)
-        return JsonResponse({"errors": form.errors.get_json_data()}, status=400)
     except Question.DoesNotExist:
         return JsonResponse({"error": "Вопрос не найден."}, status=404)
     return JsonResponse({
         "rating": question.rating,
-        "vote_state": "liked" if form.cleaned_data["value"] == 1 else "disliked",
+        "vote_state": {-1: "disliked", 0: "", 1: "liked"}[form.cleaned_data["value"]],
     })
 
 def answer_vote(request, answer_id):
@@ -80,7 +75,7 @@ def answer_vote(request, answer_id):
         return JsonResponse({"error": "Ответ не найден."}, status=404)
     return JsonResponse({
         "rating": answer.rating,
-        "vote_state": "liked" if form.cleaned_data["value"] == 1 else "disliked",
+        "vote_state": {-1: "disliked", 0: "", 1: "liked"}[form.cleaned_data["value"]],
     })
 
 
@@ -102,30 +97,47 @@ def ask(request):
         {"title": "Задать вопрос", "form": form},
     )
 
-def _render_list(request, template_name, title, queryset):
-    page = paginate(queryset.with_user_vote(request.user), request)
+def _render_list(request, template_name, title, queryset, per_page):
+    page = paginate(queryset.with_user_vote(request.user), request, per_page)
+    add_answer_counts(page)
+
     return render(request, template_name, {
         "title": title,
         "questions": page,
         "page_obj": page,
     })
 
+def add_answer_counts(page):
+    questions = list(page.object_list)
+    question_ids = [question.pk for question in questions]
+
+    answer_counts = Answer.objects.filter(question_id__in= question_ids).values("question_id").annotate(total=Count("id"))
+
+    counts = {
+        row["question_id"]: row["total"]
+        for row in answer_counts
+    }
+
+    for question in questions:
+        question.answers_count = counts.get(question.pk, 0)
+
+    page.object_list = questions
 
 def index(request):
     questions = Question.objects.new().with_card_data()
-    return _render_list(request, "questions/index.html", "Новые вопросы", questions)
+    return _render_list(request, "questions/index.html", "Новые вопросы", questions, QUESTIONS_PER_PAGE)
 
 
 def hot(request):
     questions = Question.objects.best().with_card_data()
-    return _render_list(request, "questions/hot.html", "Горячие вопросы", questions)
+    return _render_list(request, "questions/hot.html", "Горячие вопросы", questions, QUESTIONS_PER_PAGE)
 
 
 def tag(request, tag_slug):
     selected_tag = get_object_or_404(Tag, slug=tag_slug)
-    questions = Question.objects.by_tag(selected_tag.slug).new().with_card_data()
+    questions = Question.objects.by_tag(selected_tag.slug).best().with_card_data()
     return _render_list(
-        request, "questions/tag.html", f"Вопросы по тегу {selected_tag.name}", questions,
+        request, "questions/tag.html", f"Вопросы по тегу {selected_tag.name}", questions, QUESTIONS_PER_PAGE,
     )
 
 
@@ -140,12 +152,12 @@ def detail(request, question_id):
             return redirect(answer)
     else:
         form = AnswerForm()
-    page = paginate(Answer.objects.for_question(question.pk).ordered().with_author().with_user_vote(request.user), request)
+    page = paginate(Answer.objects.for_question(question.pk).ordered().with_author().with_user_vote(request.user), request, ANSWERS_PER_PAGE)
     return render(request, "questions/question.html", {
         "title": question.title,
         "question": question,
         "answers": page,
-        "answers_count": question.answers_count,
+        "answers_count": page.paginator.count,
         "page_obj": page,
         "form": form,
     })

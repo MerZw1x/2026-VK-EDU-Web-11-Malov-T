@@ -32,9 +32,9 @@ class SignupForm(UserCreationForm):
         user = super().save(commit=False)
         if commit:
             user.save()
-            Profile.objects.create(
+            Profile.objects.update_or_create(
                 user=user,
-                nickname=self.cleaned_data["nickname"],
+                defaults={"nickname": self.cleaned_data["nickname"]},
             )
 
         return user

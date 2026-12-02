@@ -1,10 +1,11 @@
 from django.core.paginator import EmptyPage, PageNotAnInteger, Paginator
 
 
-PER_PAGE = 10
+QUESTIONS_PER_PAGE = 20
+ANSWERS_PER_PAGE = 30
 
 
-def paginate(objects_list, request, per_page=PER_PAGE):
+def paginate(objects_list, request, per_page):
     paginator = Paginator(objects_list, per_page)
     page_number = request.GET.get("page", "1")
 

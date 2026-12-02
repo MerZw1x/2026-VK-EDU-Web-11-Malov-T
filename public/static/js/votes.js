@@ -8,12 +8,9 @@ document.querySelectorAll(".vote").forEach((widget) => {
 
     function updateButtons() {
         buttons.forEach((item) => {
-            const selected = item.getAttribute("aria-pressed") === "true";
             const canVote = widget.dataset.canVote === "true";
-            item.disabled = !canVote || selected;
-            item.title = !canVote
-                ? "Войдите, чтобы голосовать"
-                : selected ? "Вы уже поставили такую оценку" : "";
+            item.disabled = !canVote;
+            item.title = canVote ? "" : "Войдите, чтобы голосовать";
         });
     }
 
@@ -22,7 +19,8 @@ document.querySelectorAll(".vote").forEach((widget) => {
     buttons.forEach((button) => {
         button.addEventListener("click", async () => {
             const url = widget.dataset.voteUrl;
-            const value = button.dataset.value;
+            const selected = button.getAttribute("aria-pressed") === "true";
+            const value = selected ? "0" : button.dataset.value;
 
             errorElement.hidden = true;
             errorElement.textContent = "";

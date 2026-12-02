@@ -3,10 +3,9 @@ from django.db import models
 from django.urls import reverse
 
 from .manager import AnswerManager, QuestionManager, TagManager
-from .pagination import PER_PAGE
+from .pagination import ANSWERS_PER_PAGE
 
 
-# Create your models here.
 class Tag(models.Model):
     name = models.CharField(max_length=50, unique=True, verbose_name="Название")
     slug = models.SlugField(max_length=50, unique=True, verbose_name="Код для URL")
@@ -93,13 +92,20 @@ class Answer(models.Model):
     class Meta:
         verbose_name = "Ответ"
         verbose_name_plural = "Ответы"
+        constraints = [
+            models.UniqueConstraint(
+            fields=["question"],
+            condition=models.Q(is_correct=True),
+            name="one_correct_answer_per_question",
+        ),
+]
     
     def __str__(self):
         return f"Ответ #{self.id} на вопрос #{self.question_id}"
 
     def get_absolute_url(self):
         preceding = Answer.objects.for_question(self.question_id).before(self).count()
-        page_number = preceding // PER_PAGE + 1
+        page_number = preceding // ANSWERS_PER_PAGE + 1
         url = reverse("questions:detail", kwargs={"question_id": self.question_id})
         return f"{url}?page={page_number}#answer-{self.pk}"
 

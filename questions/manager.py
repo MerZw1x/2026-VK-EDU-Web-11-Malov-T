@@ -32,7 +32,6 @@ class QuestionQuerySet(models.QuerySet):
         return (
             self.select_related("author__profile")
             .prefetch_related("tags")
-            .annotate(answers_count=models.Count("answers"))
         )
 
 class QuestionManager(models.Manager.from_queryset(QuestionQuerySet)):

@@ -131,6 +131,7 @@
 
 .tag-cloud__item {
     text-decoration: none;
+    overflow-wrap: anywhere;
 }
 
 .tag-cloud__item:hover {
@@ -340,6 +341,7 @@
     font-size: 0.75rem;
     color: #76f5a8;
     text-decoration: none;
+    overflow-wrap: anywhere;
 }
 
 .tags__item:hover {
