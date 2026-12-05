@@ -151,3 +151,33 @@ MEDIA_ROOT = BASE_DIR / "media"
 # https://docs.djangoproject.com/en/5.2/ref/settings/#default-auto-field
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
+
+CACHES = {
+    "default": {
+        "BACKEND": "django_redis.cache.RedisCache",
+        "LOCATION": environ["REDIS_CACHE_URL"],
+        "OPTIONS": {
+            "CLIENT_CLASS": "django_redis.client.DefaultClient",
+        },
+        "TIMEOUT": 600,
+    },
+}
+
+CELERY_BROKER_URL = environ["REDIS_BROKER_URL"]
+CELERY_BEAT_SCHEDULER = "redbeat.RedBeatScheduler"
+REDBEAT_REDIS_URL = environ["REDIS_BEAT_URL"]
+
+JOKE_API_KEY = "Om3pJ1xSAMx2T7jiqdFuWb5aKnWXax0PaJXpm4zI"
+
+from celery.schedules import crontab
+
+CELERY_BEAT_SCHEDULE = {
+    'refresh cache every minute': {
+        'task': 'questions.tasks.refresh_cache',
+        'schedule': crontab(minute="*")
+    },
+}
+
+EMAIL_BACKEND = "django.core.mail.backends.smtp.EmailBackend"
+EMAIL_HOST = environ["EMAIL_HOST"]
+EMAIL_PORT = environ["EMAIL_PORT"]

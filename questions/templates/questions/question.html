@@ -13,6 +13,7 @@
             </div>
             <div class="question-card__main">
                 <h1 class="question-card__title">{{ question.title }}</h1>
+                <h6> {{ joke }} </h6>
                 <p class="question-card__text">{{ question.text }}</p>
                 <div class="question-card__footer">
                     <a href="#answers" class="question-card__answers">Ответы (<span class="data-answer-count">{{ answers_count }}</span>)</a>
@@ -90,7 +91,7 @@
             });
 
             // Allocate Subscription to a channel.
-            const sub = centrifuge.newSubscription('cards:{{ question.pk }}');
+            const sub = centrifuge.newSubscription('questions:{{ question.pk }}');
 
             const renderAnswer = (answer) => `
                 <article id="answer-${answer.id}" class="card answer-card mb-3">
@@ -134,6 +135,12 @@
             let answersCount = Number(counters[0].textContent);
 
             sub.on('publication', function(ctx) {
+                const answerId = `answer-${ctx.data.id}`;
+
+                if (document.getElementById(answerId)) {
+                    return;
+                }
+                
                 answersCount += 1;
                 counters.forEach((counter) => {
                     counter.textContent = answersCount;
