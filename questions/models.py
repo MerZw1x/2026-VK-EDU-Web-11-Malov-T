@@ -1,6 +1,10 @@
 from django.conf import settings
 from django.db import models
 from django.urls import reverse
+from django.templatetags.static import static
+from django.utils.html import escape
+from django.template.defaultfilters import date
+from django.utils.timezone import localtime
 
 from .manager import AnswerManager, QuestionManager, TagManager
 from .pagination import ANSWERS_PER_PAGE
@@ -115,6 +119,27 @@ class Answer(models.Model):
         if not votes:
             return ""
         return "liked" if votes[0].value == 1 else "disliked"
+
+    def as_json(self):
+        profile = getattr(self.author, "profile", None)
+        avatar_url = (
+            profile.avatar.url
+            if profile and profile.avatar
+            else static("img/avatars/default-avatar.jpg")
+        )
+
+        return {
+            "id": self.pk,
+            "question_id": self.question_id,
+            "text": escape(self.text),
+            "author_name": escape(self.author.username),
+            "avatar_url": escape(avatar_url),
+            "created_at": self.created_at.isoformat(),
+            "created_at_label": date(localtime(self.created_at), "d E Y, H:i"),
+            "rating": self.rating,
+            "is_correct": self.is_correct,
+            "vote_url": escape(reverse("questions:answer_vote", args=[self.pk])),
+        }
 
 class QuestionLike(models.Model):
     user = models.ForeignKey (

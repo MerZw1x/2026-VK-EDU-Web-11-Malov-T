@@ -15,7 +15,7 @@
                 <h1 class="question-card__title">{{ question.title }}</h1>
                 <p class="question-card__text">{{ question.text }}</p>
                 <div class="question-card__footer">
-                    <a href="#answers" class="question-card__answers">Ответы ({{ answers_count }})</a>
+                    <a href="#answers" class="question-card__answers">Ответы (<span class="data-answer-count">{{ answers_count }}</span>)</a>
                     <div class="tags">
                         {% for tag in question.tags.all %}
                             <a href="{% url 'questions:tag' tag.slug %}" class="tags__item">{{ tag.name }}</a>
@@ -35,13 +35,15 @@
     </article>
 
     <section class="answers" id="answers" data-correct-url="{% url 'questions:correct_answer' question.pk %}">
-        <h2 class="answers__title">Ответы ({{ answers_count }})</h2>
+        <h2 class="answers__title">Ответы (<span class="data-answer-count">{{ answers_count }}</span>)</h2>
         <div class="alert alert-danger correct-answer-error" role="alert" hidden></div>
-        {% for answer in answers %}
-            {% include "questions/includes/answer_card.html" with answer=answer can_vote=request.user.is_authenticated viewer_id=request.user.pk question_author_id=question.author_id only %}
-        {% empty %}
-            <p>На этот вопрос пока никто не ответил.</p>
-        {% endfor %}
+        <div id="answer-list">
+            {% for answer in answers %}
+                {% include "questions/includes/answer_card.html" with answer=answer can_vote=request.user.is_authenticated viewer_id=request.user.pk question_author_id=question.author_id only %}
+            {% empty %}
+                <p id="answers-empty">На этот вопрос пока никто не ответил.</p>
+            {% endfor %}
+        </div>
         {% include "questions/includes/pagination.html" with pagination_label="Страницы ответов" %}
     </section>
 
@@ -68,6 +70,94 @@
                 {% endif %}
             </form>
         </div>
+
+        <script src="https://unpkg.com/centrifuge@5.0.0/dist/centrifuge.js"></script>
+        <script>
+            const centrifuge = new Centrifuge('ws://127.0.0.1:8005/connection/websocket', {
+                "token": "{{ connection_token }}",
+            });
+
+            centrifuge.on('connected', function(ctx) {
+                console.log('connected', ctx);
+            });
+
+            centrifuge.on('connecting', function(ctx) {
+                console.log('connecting', ctx);
+            });
+
+            centrifuge.on('disconnected', function(ctx) {
+                console.log('disconnected', ctx);
+            });
+
+            // Allocate Subscription to a channel.
+            const sub = centrifuge.newSubscription('cards:{{ question.pk }}');
+
+            const renderAnswer = (answer) => `
+                <article id="answer-${answer.id}" class="card answer-card mb-3">
+                    <div class="card-body answer-card__body">
+                        <div class="answer-card__aside">
+                            <img class="answer-card__avatar" src="${answer.avatar_url}" alt="Аватар">
+                            <div class="vote" data-vote-url="${answer.vote_url}"
+                                data-can-vote="{{ request.user.is_authenticated|yesno:'true,false' }}">
+                                <button type="button" class="vote__btn vote__btn--up"
+                                        data-value="1" aria-label="Нравится" aria-pressed="false"
+                                        {% if not request.user.is_authenticated %}disabled{% endif %}>▲</button>
+                                <span class="vote__count">${answer.rating}</span>
+                                <button type="button" class="vote__btn vote__btn--down"
+                                        data-value="-1" aria-label="Не нравится" aria-pressed="false"
+                                        {% if not request.user.is_authenticated %}disabled{% endif %}>▼</button>
+                                <span class="vote__error" role="alert" hidden></span>
+                            </div>
+                        </div>
+
+                        <div class="answer-card__main">
+                            <p class="answer-card__text">${answer.text}</p>
+                            <div class="answer-card__footer">
+                                <div class="form-check answer-card__correct">
+                                    <input class="form-check-input js-correct-answer" type="checkbox"
+                                        data-answer-id="${answer.id}"
+                                        id="answer-correct-${answer.id}"
+                                        {% if answer.is_correct %}checked{% endif %}>
+                                    <label class="form-check-label" for="answer-correct-${answer.id}">Правильный ответ</label>
+                                </div>
+                                <span class="answer-card__author">${answer.author_name}</span>
+                                <time class="answer-card__time" datetime="${answer.created_at}">
+                                    ${answer.created_at_label}
+                                </time>
+                            </div>
+                        </div>
+                    </div>
+                </article>
+            `;
+
+            const counters = document.querySelectorAll('.data-answer-count');
+            let answersCount = Number(counters[0].textContent);
+
+            sub.on('publication', function(ctx) {
+                answersCount += 1;
+                counters.forEach((counter) => {
+                    counter.textContent = answersCount;
+                });
+
+                const answerList = document.getElementById('answer-list');
+                answerList.innerHTML += renderAnswer(ctx.data);
+                answerList.querySelectorAll('.vote').forEach(initVote);
+            });
+
+            sub.on('subscribed', function(ctx) {
+                console.log('subscribed', ctx);
+            });
+
+            sub.on('unsubscribed', function(ctx) {
+                console.log('unsubscribed', ctx);
+            });
+
+            // Trigger subscribe process.
+            sub.subscribe();
+
+            // Trigger actual connection establishement.
+            centrifuge.connect();
+        </script>
     </section>
 </section>
 {% endblock %}

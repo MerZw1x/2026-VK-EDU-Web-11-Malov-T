@@ -22,6 +22,9 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 
 # SECURITY WARNING: keep the secret key used in production secret!
 SECRET_KEY = environ["DJANGO_SECRET_KEY"]
+CENTRIFUGO_HMAC_SECRET = environ["CENTRIFUGO_HMAC_SECRET"]
+CENTRIFUGO_API_URL = environ["CENTRIFUGO_API_URL"]
+CENTRIFUGO_API_KEY = environ["CENTRIFUGO_API_KEY"]
 
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = environ.get("DJANGO_DEBUG", "1") == "1"

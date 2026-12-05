@@ -1,9 +1,12 @@
+from calendar import c
+
 from django.shortcuts import get_object_or_404, render, redirect
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.views import redirect_to_login
 from django.core.exceptions import ValidationError
 from django.http import JsonResponse
 from django.db.models import Count
+from django.conf import settings
 
 from .models import Answer, Question, Tag
 from .forms import AnswerForm, AnswerVoteForm, CorrectAnswerForm, QuestionForm, QuestionVoteForm
@@ -140,6 +143,20 @@ def tag(request, tag_slug):
         request, "questions/tag.html", f"Вопросы по тегу {selected_tag.name}", questions, QUESTIONS_PER_PAGE,
     )
 
+import jwt
+import time
+from cent import Client
+
+def get_connection_token(user):
+    return jwt.encode({"sub": str(user.id), "exp": int(time.time()) + 10*60}, settings.CENTRIFUGO_HMAC_SECRET, algorithm="HS256")
+
+def get_subscription_token(user):
+    return jwt.encode({"sub": str(user.id), "exp": int(time.time()) + 10*60}, settings.CENTRIFUGO_HMAC_SECRET, algorithm="HS256")
+
+def send_answer_to_cent(channel, data):
+    client = Client(settings.CENTRIFUGO_API_URL, api_key=settings.CENTRIFUGO_API_KEY, request_timeout=1)
+    client.publish(channel=channel, data=data)
+    
 
 def detail(request, question_id):
     question = get_object_or_404(Question.objects.with_card_data().with_user_vote(request.user), pk=question_id)
@@ -147,8 +164,9 @@ def detail(request, question_id):
         if not request.user.is_authenticated:
             return redirect_to_login(question.get_absolute_url())
         form = AnswerForm(request.POST)
-        if form.is_valid():
+        if form.is_valid():            
             answer = form.save(author=request.user, question=question)
+            send_answer_to_cent(f"cards:{question.pk}", answer.as_json())
             return redirect(answer)
     else:
         form = AnswerForm()
@@ -160,4 +178,6 @@ def detail(request, question_id):
         "answers_count": page.paginator.count,
         "page_obj": page,
         "form": form,
+        "connection_token": get_connection_token(request.user),
+        "subscription_token": get_subscription_token(request.user),
     })

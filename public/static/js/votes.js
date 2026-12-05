@@ -2,7 +2,7 @@ const csrfToken = document.querySelector(
     'meta[name="csrf-token"]'
 ).content;
 
-document.querySelectorAll(".vote").forEach((widget) => {
+function initVote(widget) {
     const buttons = widget.querySelectorAll(".vote__btn");
     const errorElement = widget.querySelector(".vote__error");
 
@@ -103,4 +103,6 @@ document.querySelectorAll(".vote").forEach((widget) => {
             }
         });
     });
-});
+}
+
+document.querySelectorAll(".vote").forEach(initVote);
