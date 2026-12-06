@@ -167,14 +167,17 @@ CELERY_BROKER_URL = environ["REDIS_BROKER_URL"]
 CELERY_BEAT_SCHEDULER = "redbeat.RedBeatScheduler"
 REDBEAT_REDIS_URL = environ["REDIS_BEAT_URL"]
 
-JOKE_API_KEY = "Om3pJ1xSAMx2T7jiqdFuWb5aKnWXax0PaJXpm4zI"
-
 from celery.schedules import crontab
 
 CELERY_BEAT_SCHEDULE = {
-    'refresh cache every minute': {
-        'task': 'questions.tasks.refresh_cache',
-        'schedule': crontab(minute="*")
+    'refresh popular tags cache every 20 minute': {
+        'task': 'questions.tasks.refresh_popular_tags_cache',
+        'schedule': crontab(minute="*/20")
+    },
+
+    'refresh best mmebers cache every 20 minute': {
+        'task': 'questions.tasks.refresh_best_members_cache',
+        'schedule': crontab(minute="*/20")
     },
 }
 

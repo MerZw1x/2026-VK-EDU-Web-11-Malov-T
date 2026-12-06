@@ -153,20 +153,6 @@ def get_connection_token(user):
 #    return jwt.encode({"sub": str(user.id), "exp": int(time.time()) + 10*60}, settings.CENTRIFUGO_HMAC_SECRET, algorithm="HS256")
 
 from .tasks import send_answer_to_cent, send_answer_to_mail
-import requests
-from django.core.cache import cache
-
-def get_joke_from_api():
-    joke = cache.get('joke')
-    if joke:
-        return joke
-    
-    response = requests.get('https://api.api-ninjas.com/v1/jokes', headers={'X-API-KEY': settings.JOKE_API_KEY})
-    data = response.json()
-    joke = data[0]['joke']
-    cache.set('joke', joke, 60)
-    return joke
-
 
 def detail(request, question_id):
     question = get_object_or_404(Question.objects.with_card_data().with_user_vote(request.user), pk=question_id)
@@ -189,6 +175,5 @@ def detail(request, question_id):
         "answers_count": page.paginator.count,
         "page_obj": page,
         "form": form,
-        "joke": get_joke_from_api(),
         "connection_token": get_connection_token(request.user),
     })

@@ -13,7 +13,6 @@
             </div>
             <div class="question-card__main">
                 <h1 class="question-card__title">{{ question.title }}</h1>
-                <h6> {{ joke }} </h6>
                 <p class="question-card__text">{{ question.text }}</p>
                 <div class="question-card__footer">
                     <a href="#answers" class="question-card__answers">Ответы (<span class="data-answer-count">{{ answers_count }}</span>)</a>
@@ -140,15 +139,21 @@
                 if (document.getElementById(answerId)) {
                     return;
                 }
-                
+
                 answersCount += 1;
                 counters.forEach((counter) => {
                     counter.textContent = answersCount;
                 });
 
-                const answerList = document.getElementById('answer-list');
-                answerList.innerHTML += renderAnswer(ctx.data);
-                answerList.querySelectorAll('.vote').forEach(initVote);
+                {% if page_obj.number == 1 %}
+                    document.getElementById('answers-empty')?.remove();
+
+                    const answerList = document.getElementById('answer-list');
+                    answerList.innerHTML += renderAnswer(ctx.data);
+                    answerList.querySelectorAll('.vote').forEach(initVote);
+                {% else %}
+                    alert('Появился новый ответ');
+                {% endif %}
             });
 
             sub.on('subscribed', function(ctx) {
