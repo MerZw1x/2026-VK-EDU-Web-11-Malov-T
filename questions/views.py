@@ -1,9 +1,14 @@
+from calendar import c
+
 from django.shortcuts import get_object_or_404, render, redirect
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.views import redirect_to_login
 from django.core.exceptions import ValidationError
 from django.http import JsonResponse
 from django.db.models import Count
+from django.conf import settings
+from django.contrib.postgres.search import SearchQuery, SearchVector
+from django.views.decorators.http import require_GET
 
 from .models import Answer, Question, Tag
 from .forms import AnswerForm, AnswerVoteForm, CorrectAnswerForm, QuestionForm, QuestionVoteForm
@@ -140,6 +145,16 @@ def tag(request, tag_slug):
         request, "questions/tag.html", f"Вопросы по тегу {selected_tag.name}", questions, QUESTIONS_PER_PAGE,
     )
 
+import jwt
+import time
+
+def get_connection_token(user):
+    return jwt.encode({"sub": str(user.id), "exp": int(time.time()) + 10*60}, settings.CENTRIFUGO_HMAC_SECRET, algorithm="HS256")
+
+#def get_subscription_token(user):
+#    return jwt.encode({"sub": str(user.id), "exp": int(time.time()) + 10*60}, settings.CENTRIFUGO_HMAC_SECRET, algorithm="HS256")
+
+from .tasks import send_answer_to_cent, send_answer_to_mail
 
 def detail(request, question_id):
     question = get_object_or_404(Question.objects.with_card_data().with_user_vote(request.user), pk=question_id)
@@ -147,8 +162,10 @@ def detail(request, question_id):
         if not request.user.is_authenticated:
             return redirect_to_login(question.get_absolute_url())
         form = AnswerForm(request.POST)
-        if form.is_valid():
+        if form.is_valid():            
             answer = form.save(author=request.user, question=question)
+            send_answer_to_cent.delay(answer.pk)
+            send_answer_to_mail.delay(answer.pk)
             return redirect(answer)
     else:
         form = AnswerForm()
@@ -160,4 +177,31 @@ def detail(request, question_id):
         "answers_count": page.paginator.count,
         "page_obj": page,
         "form": form,
+        "connection_token": get_connection_token(request.user),
+    })
+
+@require_GET
+def search(request):
+    query = request.GET.get("q", "").strip()
+
+    if len(query) < 2:
+        return JsonResponse({"results": []})
+
+    vector = SearchVector("title", "text", config="russian")
+    search_query = SearchQuery(query, config="russian")
+
+    questions = (
+        Question.objects.alias(search=vector)
+        .filter(search=search_query)
+        .order_by("-rating", "id")[:8]
+    )
+
+    return JsonResponse({
+        "results": [
+            {
+                "title": question.title,
+                "url": question.get_absolute_url(),
+            }
+            for question in questions
+        ],
     })

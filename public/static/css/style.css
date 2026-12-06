@@ -40,6 +40,31 @@
 .search {
     flex: 1;
     max-width: 420px;
+    position: relative;
+}
+
+.search__results {
+    position: absolute;
+    top: 100%;
+    left: 0;
+    right: 0;
+    z-index: 20;
+
+    margin: 4px 0 0;
+    padding: 4px;
+    list-style: none;
+    background: #181825;
+    border: 1px solid #343449;
+    border-radius: 8px;
+}
+
+.search__results a {
+    display: block;
+    padding: 8px 10px;
+    border-radius: 4px;
+    color: #e6e6f0;
+    text-decoration: none;
+    overflow-wrap: anywhere;
 }
 
 .btn-neon {

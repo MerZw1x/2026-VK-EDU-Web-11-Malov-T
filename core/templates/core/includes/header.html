@@ -6,9 +6,10 @@
                 <span class="logo__slogan">Вопросы и ответы</span>
             </a>
             <div class="header__actions">
-                <form action="#" class="search" role="search">
-                    <input type="search" name="q" class="form-control search__input" placeholder="Поиск..."
-                        aria-label="Поиск вопросов">
+                <form action="{% url 'questions:search' %}" class="search" role="search">
+                    <input type="search" name="q" class="form-control search__input"
+                        placeholder="Поиск..." aria-label="Поиск вопросов">
+                    <ul class="search__results" hidden></ul>
                 </form>
                 {% if request.user.is_authenticated %}
                     <a href="{% url 'questions:ask' %}" class="btn btn-neon">Задать вопрос</a>

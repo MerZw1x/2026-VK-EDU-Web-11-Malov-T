@@ -13,4 +13,5 @@ urlpatterns = [
     path("question/<int:question_id>/correct-answer/", views.correct_answer, name="correct_answer"),
     path("answer/<int:answer_id>/vote/", views.answer_vote, name="answer_vote"),
     path("ask/", views.ask, name="ask"),
+    path("search/", views.search, name="search"),
 ]

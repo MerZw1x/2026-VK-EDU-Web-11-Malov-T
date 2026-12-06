@@ -22,6 +22,9 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 
 # SECURITY WARNING: keep the secret key used in production secret!
 SECRET_KEY = environ["DJANGO_SECRET_KEY"]
+CENTRIFUGO_HMAC_SECRET = environ["CENTRIFUGO_HMAC_SECRET"]
+CENTRIFUGO_API_URL = environ["CENTRIFUGO_API_URL"]
+CENTRIFUGO_API_KEY = environ["CENTRIFUGO_API_KEY"]
 
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = environ.get("DJANGO_DEBUG", "1") == "1"
@@ -148,3 +151,36 @@ MEDIA_ROOT = BASE_DIR / "media"
 # https://docs.djangoproject.com/en/5.2/ref/settings/#default-auto-field
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
+
+CACHES = {
+    "default": {
+        "BACKEND": "django_redis.cache.RedisCache",
+        "LOCATION": environ["REDIS_CACHE_URL"],
+        "OPTIONS": {
+            "CLIENT_CLASS": "django_redis.client.DefaultClient",
+        },
+        "TIMEOUT": 600,
+    },
+}
+
+CELERY_BROKER_URL = environ["REDIS_BROKER_URL"]
+CELERY_BEAT_SCHEDULER = "redbeat.RedBeatScheduler"
+REDBEAT_REDIS_URL = environ["REDIS_BEAT_URL"]
+
+from celery.schedules import crontab
+
+CELERY_BEAT_SCHEDULE = {
+    'refresh popular tags cache every 20 minute': {
+        'task': 'questions.tasks.refresh_popular_tags_cache',
+        'schedule': crontab(minute="*/20")
+    },
+
+    'refresh best mmebers cache every 20 minute': {
+        'task': 'questions.tasks.refresh_best_members_cache',
+        'schedule': crontab(minute="*/20")
+    },
+}
+
+EMAIL_BACKEND = "django.core.mail.backends.smtp.EmailBackend"
+EMAIL_HOST = environ["EMAIL_HOST"]
+EMAIL_PORT = environ["EMAIL_PORT"]

@@ -20,26 +20,14 @@
                 Лучшие пользователи
             </h2>
             <ol class="members">
-                <li class="members__item">
-                    <span class="members__rank">#1</span>
-                    <a href="#" class="members__link">Малов Тимофей</a>
-                </li>
-                <li class="members__item">
-                    <span class="members__rank">#2</span>
-                    <a href="#" class="members__link">Баскаков Петр</a>
-                </li>
-                <li class="members__item">
-                    <span class="members__rank">#3</span>
-                    <a href="#" class="members__link">Дрись Алексей</a>
-                </li>
-                <li class="members__item">
-                    <span class="members__rank">#4</span>
-                    <a href="#" class="members__link">Мистулов Артур</a>
-                </li>
-                <li class="members__item">
-                    <span class="members__rank">#5</span>
-                    <a href="#" class="members__link">Барабульгов Алим</a>
-                </li>
+                {% for member in best_members %}
+                    <li class="members__item">
+                        <span class="members__rank">#{{ forloop.counter }}</span>
+                        <span class="members__link">{{ member.author__username }}</span>
+                    </li>
+                {% empty %}
+                    <li class="members__item">За последнюю неделю пока нет публикаций</li>
+                {% endfor %}
             </ol>
         </div>
     </section>

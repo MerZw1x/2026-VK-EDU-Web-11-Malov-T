@@ -1,16 +1,18 @@
 from django.db import models
+from django.utils import timezone
 
+from datetime import timedelta
 
 class TagQuerySet(models.QuerySet):
     def popular(self):
-        return self.annotate(questions_count=models.Count("questions")).order_by(
+        since = timezone.now() - timedelta(days=90)
+        return self.filter(questions__created_at__gte=since).annotate(questions_count=models.Count("questions")).order_by(
             "-questions_count", "id",
         )
 
 
 class TagManager(models.Manager.from_queryset(TagQuerySet)):
     pass
-
 
 class QuestionQuerySet(models.QuerySet):
     def with_user_vote(self, user):
