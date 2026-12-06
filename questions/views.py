@@ -7,6 +7,8 @@ from django.core.exceptions import ValidationError
 from django.http import JsonResponse
 from django.db.models import Count
 from django.conf import settings
+from django.contrib.postgres.search import SearchQuery, SearchVector
+from django.views.decorators.http import require_GET
 
 from .models import Answer, Question, Tag
 from .forms import AnswerForm, AnswerVoteForm, CorrectAnswerForm, QuestionForm, QuestionVoteForm
@@ -176,4 +178,30 @@ def detail(request, question_id):
         "page_obj": page,
         "form": form,
         "connection_token": get_connection_token(request.user),
+    })
+
+@require_GET
+def search(request):
+    query = request.GET.get("q", "").strip()
+
+    if len(query) < 2:
+        return JsonResponse({"results": []})
+
+    vector = SearchVector("title", "text", config="russian")
+    search_query = SearchQuery(query, config="russian")
+
+    questions = (
+        Question.objects.alias(search=vector)
+        .filter(search=search_query)
+        .order_by("-rating", "id")[:8]
+    )
+
+    return JsonResponse({
+        "results": [
+            {
+                "title": question.title,
+                "url": question.get_absolute_url(),
+            }
+            for question in questions
+        ],
     })

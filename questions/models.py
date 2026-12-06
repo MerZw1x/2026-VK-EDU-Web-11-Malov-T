@@ -5,6 +5,8 @@ from django.templatetags.static import static
 from django.utils.html import escape
 from django.template.defaultfilters import date
 from django.utils.timezone import localtime
+from django.contrib.postgres.indexes import GinIndex
+from django.contrib.postgres.search import SearchVector
 
 from .manager import AnswerManager, QuestionManager, TagManager
 from .pagination import ANSWERS_PER_PAGE
@@ -52,9 +54,12 @@ class Question(models.Model):
         indexes = [  # noqa: RUF012
             models.Index(fields=["-created_at", "-id"], name="question_new_idx"),
             models.Index(fields=["-rating", "-id"], name="question_hot_idx"),
+            GinIndex(
+                SearchVector("title", "text", config="russian"),
+                name="question_search_idx",
+            ),
         ]
 
-    
     def __str__(self):
         return f"Вопрос #{self.id}; Заголовок: {self.title}"
 
