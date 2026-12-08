@@ -35,6 +35,7 @@
 | `/question/<id>/` | Вопрос с ответами |
 | `/ask/`, `/login/`, `/signup/`, `/profile/` | Формы |
 | `/logout/` | Выход через POST с возвратом на текущую страницу |
+| `/search/?q=<запрос>` | Поисковые подсказки в JSON |
 | `/admin/` | Административная панель |
 
 ### Возможности ДЗ 4
@@ -49,29 +50,52 @@
 - Только автор вопроса может выбрать правильный ответ. Выбор другого ответа снимает прежнюю отметку, повторное нажатие снимает текущую.
 - Ошибки форм выводятся рядом с полями, текстовые значения сохраняются. Пароли и файлы при ошибке нужно выбрать или ввести заново.
 
-### Подготовка настроек
+## ДЗ 5
 
-Нужны Python 3.12 и запущенный Docker Desktop с Docker Compose.
+- Django хранит кэш в Redis DB 10. Celery использует DB 11 как брокер, а RedBeat хранит расписание в DB 12.
+- Сайдбар показывает 10 популярных тегов за последние 90 дней и 10 авторов с лучшими вопросами или ответами за последние семь дней. Beat запускает пересчёт каждые 20 минут. При пустом кэше Django сам получает данные из PostgreSQL и заполняет кэш.
+- После добавления ответа Worker публикует событие в канал Centrifugo `questions:<id>`. Первая страница ответов добавляет карточку без перезагрузки. На следующих страницах появляется уведомление.
+- Отдельная задача отправляет письмо автору вопроса через MailDev. Полученные письма видны в локальном веб-интерфейсе MailDev.
+- PostgreSQL ищет по заголовку и тексту вопроса через GIN-индекс. Поле в шапке показывает ссылки на найденные вопросы после паузы в 300 мс.
+
 
 ```bash
-cp -n .env.local.example .env.local
 cp -n .env.docker.example .env.docker
+cp -n config.example.json config.json
+# Для запуска Django или Celery на хосте:
+cp -n .env.local.example .env.local
 ```
 
-Заполните настройки в созданных файлах. Для локального запуска БД доступна
-по адресу `127.0.0.1:5433`, для приложения в Docker — `db:5432`.
-Имя БД, пользователь и пароль должны совпадать в обоих файлах, если используется
-одна и та же БД. Файлы с реальными настройками не добавляются в Git.
+Заполните заглушки в локальных файлах. Если оба окружения используют одну БД, задайте одинаковые `DB_NAME`, `DB_USER` и `DB_PASSWORD`. Значения для Centrifugo должны совпадать в Django и серверном конфиге:
 
-### Локальный запуск
 
-Из корня репозитория:
+Настройте `client.allowed_origins` для адреса сайта, который открываете в браузере. По умолчанию сайт открывается на `http://127.0.0.1:8000`, а браузер подключается к WebSocket на порту 8005.
+
+| Сервис | Из локального Django или Worker | Из контейнеров Compose |
+|---|---|---|
+| PostgreSQL | `127.0.0.1:5433` | `db:5432` |
+| Redis | `127.0.0.1:6379` | `redis:6379` |
+| Centrifugo HTTP API | `http://127.0.0.1:8005/api` | `http://centrifugo:8000/api` |
+| MailDev SMTP | `127.0.0.1:1025` | `maildev:1025` |
+
+## Запуск через Docker Compose
+
+На новой базе сначала запустите зависимости и примените миграции одним процессом, затем поднимите приложение:
+
+```bash
+docker compose --env-file .env.docker up -d --wait db redis centrifugo maildev
+docker compose --env-file .env.docker run --rm --build --no-deps web python manage.py check
+docker compose --env-file .env.docker up -d --build
+```
+
+
+## Локальный запуск Django и Celery
 
 ```bash
 python3.12 -m venv .venv
 source .venv/bin/activate
 python -m pip install -r requirements.txt
-docker compose --env-file .env.docker up -d --wait db
+docker compose --env-file .env.docker up -d --wait db redis centrifugo maildev
 set -a
 source ./.env.local
 set +a
@@ -79,22 +103,23 @@ python manage.py migrate
 python manage.py runserver
 ```
 
-### Запуск через Docker Compose
-
-После подготовки `.env.docker`:
+Для событий и писем запустите Worker в отдельном терминале:
 
 ```bash
-docker compose --env-file .env.docker up --build
+source .venv/bin/activate
+set -a
+source ./.env.local
+set +a
+celery -A application worker --loglevel=info
 ```
 
-Сайт доступен по адресу http://localhost:8000/. Миграции применяются при старте
-контейнера через `entrypoint.sh`. Данные PostgreSQL и загруженные аватары
-хранятся в отдельных Docker volumes.
+Для периодического пересчёта кэша в ещё одном терминале с тем же окружением:
 
-Для локального запуска аватары находятся в папке `media/`, для Docker —
-в volume `media`; это разные хранилища файлов.
+```bash
+celery -A application beat --loglevel=info
+```
 
-### Администратор
+## Администратор и тестовые данные
 
 Локально, после загрузки окружения:
 
@@ -124,3 +149,27 @@ python manage.py fill_db 10000
 ### Схема БД
 
 ![](docs/images/database-schema.png)
+
+## ДЗ 6. Gunicorn и Nginx
+
+```bash
+docker compose --env-file .env.docker up -d --wait db redis centrifugo maildev worker beat
+pip install -r requirements.txt
+set -a
+source ./.env.local
+set +a
+python manage.py migrate
+python manage.py collectstatic
+```
+
+Запустите команды в трех терминалах из корня проекта
+
+```bash
+gunicorn --config conf/gunicorn.py application.wsgi:application
+gunicorn --config conf/gunicorn_another.py application.wsgi:application
+gunicorn --bind 127.0.0.1:8081 test_wsgi:application
+```
+
+### Результаты замеров
+
+Пять прогонов AB по 1000 запросов с параллельностью 10, размер ответа 183–185 байт, ошибок 0. Nginx отдал статику в 5 раз быстрее gunicorn. Прогретый `proxy_cache` увеличил пропускную способность динамического ответа в 11 раз по сравнению с проксированием без кэша. Полный вывод - в benchmarks/.

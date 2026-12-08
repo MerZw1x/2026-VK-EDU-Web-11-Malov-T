@@ -1,0 +1,26 @@
+{
+    "client": {
+        "token": {
+            "hmac_secret_key": "secret"
+        },
+        "allowed_origins": [
+            "http://127.0.0.1:8000"
+        ]
+    },
+    "admin": {
+        "enabled": true,
+        "password": "secret",
+        "secret": "secret"
+    },
+    "http_api": {
+        "key": "secret"
+    },
+    "channel": {
+        "namespaces": [
+            {
+                "name": "questions",
+                "allow_subscribe_for_client": true
+            }
+        ]
+    }
+}
