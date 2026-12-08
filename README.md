@@ -149,3 +149,27 @@ python manage.py fill_db 10000
 ### Схема БД
 
 ![](docs/images/database-schema.png)
+
+## ДЗ 6. Gunicorn и Nginx
+
+```bash
+docker compose --env-file .env.docker up -d --wait db redis centrifugo maildev worker beat
+pip install -r requirements.txt
+set -a
+source ./.env.local
+set +a
+python manage.py migrate
+python manage.py collectstatic
+```
+
+Запустите команды в трех терминалах из корня проекта
+
+```bash
+gunicorn --config conf/gunicorn.py application.wsgi:application
+gunicorn --config conf/gunicorn_another.py application.wsgi:application
+gunicorn --bind 127.0.0.1:8081 test_wsgi:application
+```
+
+### Результаты замеров
+
+Пять прогонов AB по 1000 запросов с параллельностью 10, размер ответа 183–185 байт, ошибок 0. Nginx отдал статику в 5 раз быстрее gunicorn. Прогретый `proxy_cache` увеличил пропускную способность динамического ответа в 11 раз по сравнению с проксированием без кэша. Полный вывод - в benchmarks/.
